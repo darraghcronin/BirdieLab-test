@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BirdieLab — Golf Performance Tracker</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<script>
+tailwind.config={theme:{extend:{colors:{'lab-bg':'#0c1117','lab-el':'#141c27','lab-card':'#1a2433','lab-card2':'#1f2b3d','lab-border':'#253040','lab-accent':'#00d47b','lab-accent2':'#00e887','lab-gold':'#f5b731','lab-danger':'#ef4444','lab-warn':'#f59e0b','lab-muted':'#5e7083','lab-text':'#e2e8f0'},fontFamily:{display:['Outfit','sans-serif'],body:['DM Sans','sans-serif']}}}}
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:#0c1117;color:#e2e8f0;overflow-x:hidden}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#0c1117}::-webkit-scrollbar-thumb{background:#253040;border-radius:3px}::-webkit-scrollbar-thumb:hover{background:#354560}
+.bg-dots{background-image:radial-gradient(rgba(255,255,255,.02) 1px,transparent 1px);background-size:28px 28px}
+.bg-glow{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 15% 50%,rgba(0,212,123,.04) 0%,transparent 50%),radial-gradient(ellipse at 85% 15%,rgba(245,183,49,.025) 0%,transparent 50%)}
+.glass{background:rgba(20,28,39,.85);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(37,48,64,.8)}
+.glow-accent{box-shadow:0 0 24px rgba(0,212,123,.12)}
+.toggle-on{background:rgba(0,212,123,.15)!important;border-color:#00d47b!important;color:#00d47b!important}
+.score-eagle{color:#f5b731}.score-birdie{color:#00d47b}.score-par{color:#e2e8f0}.score-bogey{color:#f59e0b}.score-double{color:#ef4444}
+.bg-eagle{background:rgba(245,183,49,.1)}.bg-birdie{background:rgba(0,212,123,.1)}.bg-par{background:rgba(226,232,240,.04)}.bg-bogey{background:rgba(245,158,11,.1)}.bg-double{background:rgba(239,68,68,.1)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulseGlow{0%,100%{box-shadow:0 0 12px rgba(0,212,123,.08)}50%{box-shadow:0 0 28px rgba(0,212,123,.2)}}
+.anim-in{animation:fadeIn .4s ease-out both}.anim-up{animation:slideUp .5s ease-out both}.pulse-glow{animation:pulseGlow 3s ease-in-out infinite}
+.card-h{transition:transform .2s,box-shadow .2s}.card-h:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.3)}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}input[type=number]{-moz-appearance:textfield}
+.nav-active{color:#00d47b!important;position:relative}.nav-active::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:60%;height:2px;background:#00d47b;border-radius:1px}
+.mobile-menu{transform:translateX(100%);transition:transform .3s ease}.mobile-menu.open{transform:translateX(0)}
+.bar-fill{transition:width .8s ease-out}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%235e7083' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;-webkit-appearance:none;appearance:none;padding-right:32px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body class="min-h-screen bg-dots">
+<div class="bg-glow"></div>
+
+<!-- Navigation -->
+<nav class="fixed top-0 left-0 right-0 z-50 glass">
+<div class="max-w-7xl mx-auto px-4 sm:px-6">
+<div class="flex items-center justify-between h-16">
+<a href="#" onclick="navigate('dashboard');return false" class="flex items-center gap-2.5 group" aria-label="BirdieLab Home">
+<div class="w-9 h-9 rounded-lg bg-gradient-to-br from-lab-accent to-emerald-600 flex items-center justify-center shadow-lg shadow-lab-accent/20">
+<i class="fa-solid fa-golf-ball-tee text-white text-sm"></i>
+</div>
+<span class="font-display font-extrabold text-xl tracking-tight">Birdie<span class="text-lab-accent">Lab</span></span>
+</a>
+<div class="hidden md:flex items-center gap-1" id="desktop-nav">
+<button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-link px-4 py-5 text-sm font-medium text-lab-muted hover:text-lab-text transition-colors">Dashboard</button>
+<button onclick="navigate('new-round')" data-nav="new-round" class="nav-link px-4 py-5 text-sm font-medium text-lab-muted hover:text-lab-text transition-colors">New Round</button>
+<button onclick="navigate('courses')" data-nav="courses" class="nav-link px-4 py-5 text-sm font-medium text-lab-muted hover:text-lab-text transition-colors">Courses</button>
+<button onclick="navigate('practice')" data-nav="practice" class="nav-link px-4 py-5 text-sm font-medium text-lab-muted hover:text-lab-text transition-colors">Practice</button>
+<button onclick="navigate('statistics')" data-nav="statistics" class="nav-link px-4 py-5 text-sm font-medium text-lab-muted hover:text-lab-text transition-colors">Statistics</button>
+</div>
+<button onclick="toggleMobile()" class="md:hidden w-10 h-10 flex items-center justify-center text-lab-muted hover:text-lab-text" aria-label="Menu"><i class="fa-solid fa-bars text-lg"></i></button>
+</div>
+</div>
+</nav>
+
+<!-- Mobile Menu -->
+<div id="mob-menu" class="mobile-menu fixed top-0 right-0 bottom-0 w-72 z-50 glass border-l border-lab-border">
+<div class="p-6"><button onclick="toggleMobile()" class="w-10 h-10 flex items-center justify-center text-lab-muted hover:text-lab-text mb-8" aria-label="Close menu"><i class="fa-solid fa-xmark text-lg"></i></button>
+<div class="flex flex-col gap-1">
+<button onclick="navigate('dashboard');toggleMobile()" class="text-left px-4 py-3 rounded-lg text-lab-muted hover:text-lab-text hover:bg-lab-card transition-all font-medium">Dashboard</button>
+<button onclick="navigate('new-round');toggleMobile()" class="text-left px-4 py-3 rounded-lg text-lab-muted hover:text-lab-text hover:bg-lab-card transition-all font-medium">New Round</button>
+<button onclick="navigate('courses');toggleMobile()" class="text-left px-4 py-3 rounded-lg text-lab-muted hover:text-lab-text hover:bg-lab-card transition-all font-medium">Courses</button>
+<button onclick="navigate('practice');toggleMobile()" class="text-left px-4 py-3 rounded-lg text-lab-muted hover:text-lab-text hover:bg-lab-card transition-all font-medium">Practice</button>
+<button onclick="navigate('statistics');toggleMobile()" class="text-left px-4 py-3 rounded-lg text-lab-muted hover:text-lab-text hover:bg-lab-card transition-all font-medium">Statistics</button>
+</div></div>
+</div>
+<div id="mob-overlay" class="fixed inset-0 bg-black/50 z-40 hidden" onclick="toggleMobile()"></div>
+
+<main id="app" class="pt-16 min-h-screen relative z-10"></main>
+<div id="toasts" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+<script>
+/* ===================== DATABASE ===================== */
+const DB={
+  get(k){try{return JSON.parse(localStorage.getItem('bl_'+k))}catch(e){return null}},
+  set(k,v){localStorage.setItem('bl_'+k,JSON.stringify(v))},
+  courses(){return this.get('courses')||[]},
+  saveCourses(c){this.set('courses',c)},
+  rounds(){return this.get('rounds')||[]},
+  saveRounds(r){this.set('rounds',r)},
+  practices(){return this.get('practices')||[]},
+  savePractices(p){this.set('practices',p)},
+};
+
+/* ===================== UTILITIES ===================== */
+const $=id=>document.getElementById(id);
+const uid=()=>'_'+Math.random().toString(36).slice(2,10);
+function fmtDate(d){const dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function fmtDateShort(d){const dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+function scoreClass(diff){return diff<=-2?'score-eagle':diff===-1?'score-birdie':diff===0?'score-par':diff===1?'score-bogey':'score-double'}
+function scoreBg(diff){return diff<=-2?'bg-eagle':diff===-1?'bg-birdie':diff===0?'bg-par':diff===1?'bg-bogey':'bg-double'}
+function scoreLabel(diff){return diff<=-2?'Eagle':diff===-1?'Birdie':diff===0?'Par':diff===1?'Bogey':'Dbl+'}
+
+function toast(msg,type='success'){
+  const c=$('toasts'),el=document.createElement('div');
+  const cls={success:'bg-lab-accent text-lab-bg',error:'bg-lab-danger text-white',info:'bg-sky-500 text-white'};
+  el.className=`pointer-events-auto px-5 py-3 rounded-xl font-medium text-sm shadow-xl ${cls[type]||cls.info}`;
+  el.style.cssText='animation:slideUp .3s ease-out';
+  el.textContent=msg;c.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transform='translateY(10px)';el.style.transition='all .3s';setTimeout(()=>el.remove(),300)},3000);
+}
+
+function toggleMobile(){
+  const m=$('mob-menu'),o=$('mob-overlay');
+  m.classList.toggle('open');o.classList.toggle('hidden');
+}
+
+/* ===================== CHART MANAGEMENT ===================== */
+const charts={};
+function destroyCharts(){Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});for(let k in charts)delete charts[k]}
+const chartDefaults={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{}};
+
+/* ===================== STATS ENGINE ===================== */
+function calcRoundStats(round){
+  const holes=round.holes;
+  const total=holes.reduce((s,h)=>s+h.score,0);
+  const par=holes.reduce((s,h)=>s+h.par,0);
+  const girYes=holes.filter(h=>h.gir).length;
+  const girTotal=holes.length;
+  const fwHit=holes.filter(h=>h.fairway==='fairway').length;
+  const fwTotal=holes.filter(h=>h.fairway!=='na').length;
+  const putts=holes.reduce((s,h)=>s+h.putts,0);
+  const missedGIR=holes.filter(h=>!h.gir);
+  const scrambled=missedGIR.filter(h=>h.score<=h.par).length;
+  const sandShots=holes.filter(h=>h.sandShot).length;
+  const sandSaves=holes.filter(h=>h.sandShot&&h.sandSave).length;
+  return{total,par,vsPar:total-par,girPct:girTotal?girYes/girTotal*100:0,fairwayPct:fwTotal?fwHit/fwTotal*100:0,putts,scramblePct:missedGIR.length?scrambled/missedGIR.length*100:0,sandSavePct:sandShots?sandSaves/sandShots*100:0,girYes,girTotal,fwHit,fwTotal,scrambled,missedGIR:missedGIR.length,sandShots,sandSaves};
+}
+
+function calcStats(rounds){
+  if(!rounds.length)return null;
+  let tHoles=0,tScore=0,tPar=0,girY=0,girP=0,fwH=0,fwP=0,tPutts=0,pGIR=0,pGIRH=0,scramA=0,scramS=0,sandS=0,sandSv=0,pen=0,mL=0,mR=0;
+  const sd={eagle:0,birdie:0,par:0,bogey:0,double:0};
+  const pd={0:0,1:0,2:0,3:0};
+  const ps={3:{t:0,c:0},4:{t:0,c:0},5:{t:0,c:0}};
+  rounds.forEach(r=>{r.holes.forEach(h=>{
+    tHoles++;tScore+=h.score;tPar+=h.par;girP++;if(h.gir)girY++;
+    if(h.fairway!=='na'){fwP++;if(h.fairway==='fairway')fwH++;if(h.fairway==='left')mL++;if(h.fairway==='right')mR++}
+    tPutts+=h.putts;if(h.gir){pGIRH++;pGIR+=h.putts}
+    if(!h.gir){scramA++;if(h.score<=h.par)scramS++}
+    if(h.sandShot){sandS++;if(h.sandSave)sandSv++}
+    pen+=(h.penalties||0);
+    const d=h.score-h.par;if(d<=-2)sd.eagle++;else if(d===-1)sd.birdie++;else if(d===0)sd.par++;else if(d===1)sd.bogey++;else sd.double++;
+    if(h.putts<=1)pd[h.putts]++;else if(h.putts===2)pd[2]++;else pd[3]++;
+    if(ps[h.par]){ps[h.par].t+=h.score;ps[h.par].c++}
+  })});
+  const mT=mL+mR;
+  return{
+    totalRounds:rounds.length,totalHoles:tHoles,
+    avgScore:tScore/rounds.length,avgVsPar:(tScore-tPar)/rounds.length,
+    girPct:girP?girY/girP*100:0,fairwayPct:fwP?fwH/fwP*100:0,
+    puttsPerRound:tPutts/rounds.length,puttsPerGIR:pGIRH?pGIR/pGIRH:0,
+    scramblePct:scramA?scramS/scramA*100:0,sandSavePct:sandS?sandSv/sandS*100:0,
+    penaltiesPerRound:pen/rounds.length,
+    missLeftPct:mT?mL/mT*100:50,missRightPct:mT?mR/mT*100:50,
+    scoreDist:sd,puttDist:pd,
+    par3:ps[3].c?ps[3].t/ps[3].c:0,par4:ps[4].c?ps[4].t/ps[4].c:0,par5:ps[5].c?ps[5].t/ps[5].c:0,
+    scoresByRound:rounds.map(r=>{const t=r.holes.reduce((s,h)=>s+h.score,0);const p=r.holes.reduce((s,h)=>s+h.par,0);return{date:r.date,score:t,vsPar:t-p,course:r.courseName}}),
+    girByRound:rounds.map(r=>({date:r.date,pct:r.holes.filter(h=>h.gir).length/r.holes.length*100})),
+    fwByRound:rounds.map(r=>{const h=r.holes.filter(x=>x.fairway!=='na');return{date:r.date,pct:h.length?h.filter(x=>x.fairway==='fairway').length/h.length*100:0}}),
+    puttsByRound:rounds.map(r=>({date:r.date,putts:r.holes.reduce((s,h)=>s+h.putts,0)})),
+    scrambleByRound:rounds.map(r=>{const m=r.holes.filter(h=>!h.gir);return{date:r.date,pct:m.length?m.filter(h=>h.score<=h.par).length/m.length*100:0}}),
+    birdiePutts:rounds.map(r=>{const bg=r.holes.filter(h=>h.gir);return{date:r.date,pct:bg.length?(bg.filter(h=>h.putts<=1).length/bg.length*100):0}}),
+  };
+}
+
+/* ===================== RECOMMENDATION ENGINE ===================== */
+function getRecommendations(stats){
+  if(!stats||stats.totalRounds<1)return[{type:'general',priority:'high',title:'Get Started',text:'Play some rounds and log practice sessions to unlock personalized recommendations.',drills:['Complete your first round to see your baseline stats','Add your home course in the Courses section','Try each practice category at least once']}];
+  const r=[];
+  if(stats.fairwayPct<55)r.push({type:'driving',priority:stats.fairwayPct<40?'high':'medium',title:'Improve Driving Accuracy',text:`Your fairway hit rate is ${stats.fairwayPct.toFixed(0)}%. ${stats.missLeftPct>stats.missRightPct?'You tend to miss left — work on preventing the over-the-top move.':'You tend to miss right — focus on release and clubface control.'}`,drills:['Set up an alignment stick corridor (20yds wide) on the range — hit 30 drivers, track fairway hits','Practice the "step drill": take normal setup, then step forward with lead foot before swinging to promote an inside path','Hit 15 balls with a deliberate fade, then 15 with a draw — build shot shape control']});
+  if(stats.girPct<50)r.push({type:'driving',priority:stats.girPct<35?'high':'medium',title:'Increase Greens in Regulation',text:`Your GIR is ${stats.girPct.toFixed(0)}%. Better iron striking is the #1 way to lower scores.`,drills:['Pick a 30ft circle target on the range — hit 40 approach shots, track how many land inside','Work on 150-170 yard approaches with your 6-8 irons using a towel drill for ball-first contact','Play an imaginary round on the range: hit driver, then approach to different targets']});
+  if(stats.puttsPerRound>31)r.push({type:'putting',priority:stats.puttsPerRound>34?'high':'medium',title:'Reduce Total Putts Per Round',text:`Averaging ${stats.puttsPerRound.toFixed(1)} putts/round. Focus on lag putting to eliminate 3-putts.`,drills:['Lag ladder: putt from 20, 30, 40, 50 feet — goal is all 2-putts, no 3-putts','50 balls from 3 feet — track makes (elite: 95%+)','Place a tee 18 inches past the hole — practice speed from 20-30 feet, all must pass the tee']});
+  if(stats.scramblePct<38)r.push({type:'shortgame',priority:stats.scramblePct<22?'high':'medium',title:'Boost Scrambling Percentage',text:`Scrambling at ${stats.scramblePct.toFixed(0)}%. Getting up and down more often saves 2-4 strokes per round.`,drills:['Toss 10 balls randomly around the green — track up & down conversions (goal: 5+/10)','Practice the "one-hop-check" chip: ball lands 1 foot on the green, checks, rolls to hole','Hit pitch shots from 20, 30, 40 yards with your 54 and 58 — focus on distance control to within 6 feet']});
+  if(stats.puttsPerGIR>1.8&&stats.totalRounds>=3)r.push({type:'putting',priority:'medium',title:'Convert More Birdie Opportunities',text:`At ${stats.puttsPerGIR.toFixed(2)} putts per GIR, you are leaving birdies on the table. Better putting inside 15 feet changes everything.`,drills:['Clock drill: 4 balls at 3, 6, 9 feet around the hole — must make all 4 before moving out','Putt 20 balls from 8-12 feet — track makes (goal: 8+/20)','Practice reading greens by walking 360 degrees around the hole before each putt']});
+  if(stats.sandSavePct<30&&stats.totalRounds>=3)r.push({type:'shortgame',priority:'low',title:'Improve Sand Saves',text:`Sand save rate: ${stats.sandSavePct.toFixed(0)}%. Bunker play is an underrated scoring opportunity.`,drills:['Draw a 3-foot circle around the hole — hit 20 bunker shots, track stays inside circle','Practice from different lies: wet sand, fluffy sand, buried lies','Focus on a consistent entry point: 1-2 inches behind the ball with a full, committed swing']});
+  if(stats.par3>3.15&&stats.totalRounds>=3)r.push({type:'driving',priority:'low',title:'Improve Par 3 Scoring',text:`Averaging ${stats.par3.toFixed(2)} on par 3s. Good par 3 play builds momentum.`,drills:['Hit 20 shots to a pin from 160-190 yards — track proximity to hole','Practice your mid-to-long iron ball striking with half-swings for better contact','Work on pre-shot routine consistency: same number of practice swings, same visualization']});
+  r.sort((a,b)=>({high:0,medium:1,low:2}[a.priority])-({high:0,medium:1,low:2}[b.priority]));
+  return r.length?r:[{type:'general',priority:'low',title:'Your Game is Strong',text:'Your stats are solid across the board. Keep refining and pushing for the next level.',drills:['Work on shot shaping to handle windy conditions','Practice pressure putting: simulate tournament situations','Fine-tune your wedge distances (1/2, 3/4, full swings)']}];
+}
+
+function getRecsByType(recs,type){
+  const map={driving:['driving'],shortgame:['shortgame'],putting:['putting']};
+  return recs.filter(r=>map[type]&&map[type].includes(r.type));
+}
+
+/* ===================== SAMPLE DATA ===================== */
+function loadSampleData(){
+  const course={id:'sample_1',name:'Pinehurst Country Club',holes:Array.from({length:18},(_,i)=>({par:[4,4,3,4,5,4,3,4,4,4,3,4,5,4,3,4,4,4][i],yardage:[380,410,175,390,520,400,165,385,410,395,180,420,505,380,190,415,395,400][i]}))};
+  const names=['Oakmont Municipal','River Bend GC','Highland Park','Sunset Valley','Lakewood CC','Cedar Ridge','Willow Springs','Pinecrest GC','Foxfire CC','Eagle Point'];
+  const rounds=[];
+  for(let i=0;i<12;i++){
+    const d=new Date();d.setDate(d.getDate()-(11-i)*5);
+    const holes=course.holes.map(h=>{
+      const fwOpts=h.par>=4?['fairway','left','right']:['na'];
+      const fw=fwOpts[Math.floor(Math.random()*fwOpts.length)];
+      const girChance=.4+i*.015;
+      const gir=Math.random()<girChance;
+      let score=h.par;
+      const rn=Math.random();
+      if(rn<.08+i*.005)score=h.par-1;
+      else if(rn<.65-i*.02)score=h.par;
+      else if(rn<.88)score=h.par+1;
+      else score=h.par+2;
+      score=Math.max(1,score);
+      const putts=gir?(Math.random()<.35+i*.02?1:2):(Math.random()<.15?1:Math.random()<.55?2:3);
+      const sandShot=Math.random()<.08;
+      return{par:h.par,score,fairway:fw,gir,putts,sandShot,sandSave:sandShot&&Math.random()<.25,penalties:Math.random()<.04?1:0};
+    });
+    rounds.push({id:'sr_'+i,courseId:course.id,courseName:names[i]||course.name,date:d.toISOString().split('T')[0],holes});
+  }
+  const practices=[
+    {id:'sp_1',type:'driving',date:new Date(Date.now()-8*86400000).toISOString().split('T')[0],duration:60,focus:['Driver','Irons'],confidence:4,notes:'Working on draw shape'},
+    {id:'sp_2',type:'putting',date:new Date(Date.now()-5*86400000).toISOString().split('T')[0],duration:45,focus:['Lag Putting','Short Putts'],confidence:3,notes:'Speed control improving'},
+    {id:'sp_3',type:'shortgame',date:new Date(Date.now()-2*86400000).toISOString().split('T')[0],duration:30,focus:['Chipping'],confidence:4,notes:'Good contact today'},
+  ];
+  DB.saveCourses([course]);DB.saveRounds(rounds);DB.savePractices(practices);
+  toast('Sample data loaded successfully');
+}
+
+/* ===================== STATE & ROUTING ===================== */
+let currentView='dashboard';
+let roundState={courseId:null,holeIndex:0,holes:[],date:null};
+let selectedPracticeType=null;
+let detailRoundId=null;
+
+function navigate(view,data){
+  destroyCharts();currentView=view;
+  if(data){if(data.roundId)detailRoundId=data.roundId;if(data.practiceType!==undefined)selectedPracticeType=data.practiceType}
+  if(view==='new-round'){roundState={courseId:null,holeIndex:0,holes:[],date:new Date().toISOString().split('T')[0]}}
+  if(view==='practice'&&data&&data.practiceType===undefined)selectedPracticeType=null;
+  render();updateNav();window.scrollTo(0,0);
+  window.location.hash=view;
+}
+
+function updateNav(){
+  document.querySelectorAll('.nav-link').forEach(el=>{
+    el.classList.toggle('nav-active',el.dataset.nav===currentView);
+  });
+}
+
+function render(){
+  const app=$('app');
+  switch(currentView){
+    case'dashboard':app.innerHTML=renderDashboard();break;
+    case'new-round':app.innerHTML=renderNewRound();break;
+    case'courses':app.innerHTML=renderCourses();break;
+    case'practice':app.innerHTML=renderPractice();break;
+    case'statistics':app.innerHTML=renderStatistics();break;
+    case'round-detail':app.innerHTML=renderRoundDetail();break;
+    default:app.innerHTML=renderDashboard();
+  }
+  requestAnimationFrame(()=>renderCharts());
+}
+
+/* ===================== METRIC CARD HELPER ===================== */
+function metricCard(title,value,sub,icon,ctype){
+  const c={accent:{t:'text-lab-accent',b:'bg-lab-accent/10'},gold:{t:'text-lab-gold',b:'bg-lab-gold/10'},danger:{t:'text-lab-danger',b:'bg-lab-danger/10'}}[ctype]||{t:'text-lab-accent',b:'bg-lab-accent/10'};
+  return`<div class="bg-lab-card border border-lab-border rounded-xl p-4 card-h anim-up" style="animation-delay:${Math.random()*.15}s">
+    <div class="flex items-center gap-2 mb-2"><div class="w-7 h-7 rounded-lg ${c.b} flex items-center justify-center"><i class="fa-solid ${icon} text-xs ${c.t}"></i></div><span class="text-xs text-lab-muted font-medium">${title}</span></div>
+    <div class="font-display font-bold text-2xl ${c.t}">${value}</div>
+    <div class="text-xs text-lab-muted mt-0.5">${sub}</div></div>`;
+}
+
+/* ===================== DASHBOARD VIEW ===================== */
+function renderDashboard(){
+  const rounds=DB.rounds(),stats=rounds.length?calcStats(rounds):null;
+  if(!stats)return`<div class="max-w-2xl mx-auto px-4 py-20 text-center anim-in">
+    <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-lab-accent/20 to-emerald-600/10 flex items-center justify-center pulse-glow"><i class="fa-solid fa-golf-ball-tee text-3xl text-lab-accent"></i></div>
+    <h1 class="font-display font-extrabold text-4xl mb-3">Welcome to BirdieLab</h1>
+    <p class="text-lab-muted text-lg mb-8 max-w-md mx-auto">Track your rounds, analyze your game, and practice with purpose. Take your game to the next level.</p>
+    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+      <button onclick="navigate('new-round')" class="px-6 py-3 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors"><i class="fa-solid fa-plus mr-2"></i>Log Your First Round</button>
+      <button onclick="loadSampleData();navigate('dashboard')" class="px-6 py-3 bg-lab-card border border-lab-border text-lab-text font-medium rounded-xl hover:bg-lab-card2 transition-colors"><i class="fa-solid fa-flask mr-2"></i>Load Sample Data</button>
+    </div></div>`;
+
+  const vp=stats.avgVsPar,vps=vp>0?'+'+vp.toFixed(1):vp.toFixed(1);
+  return`<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 anim-in">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+      <div><h1 class="font-display font-extrabold text-3xl mb-1">Dashboard</h1><p class="text-lab-muted">${stats.totalRounds} round${stats.totalRounds>1?'s':''} tracked</p></div>
+      <div class="flex gap-2">
+        <button onclick="navigate('practice')" class="px-4 py-2.5 bg-lab-card border border-lab-border text-lab-text font-medium rounded-xl hover:bg-lab-card2 transition-colors text-sm"><i class="fa-solid fa-dumbbell mr-2 text-lab-gold"></i>Practice</button>
+        <button onclick="navigate('new-round')" class="px-5 py-2.5 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors text-sm"><i class="fa-solid fa-plus mr-2"></i>New Round</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8">
+      ${metricCard('Avg Score',stats.avgScore.toFixed(1),vps+' vs par','fa-flag',stats.avgVsPar<=0?'accent':'danger')}
+      ${metricCard('GIR',stats.girPct.toFixed(0)+'%',stats.girPct>=50?'Strong':'Keep grinding','fa-bullseye',stats.girPct>=50?'accent':'gold')}
+      ${metricCard('Fairways',stats.fairwayPct.toFixed(0)+'%',stats.fairwayPct>=55?'On target':'Room to grow','fa-road',stats.fairwayPct>=55?'accent':'gold')}
+      ${metricCard('Putts/Rnd',stats.puttsPerRound.toFixed(1),stats.puttsPerRound<=30?'Elite level':stats.puttsPerRound<=33?'Solid':'Key focus','fa-circle-dot',stats.puttsPerRound<=30?'accent':stats.puttsPerRound<=33?'gold':'danger')}
+      ${metricCard('Scrambling',stats.scramblePct.toFixed(0)+'%',stats.scramblePct>=40?'Excellent':stats.scramblePct>=25?'Average':'Needs work','fa-shuffle',stats.scramblePct>=40?'accent':stats.scramblePct>=25?'gold':'danger')}
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+      <div class="lg:col-span-2 bg-lab-card border border-lab-border rounded-2xl p-5"><h3 class="font-display font-semibold text-lg mb-4">Score Trend</h3><div class="h-64"><canvas id="ch-score-trend"></canvas></div></div>
+      <div class="bg-lab-card border border-lab-border rounded-2xl p-5"><h3 class="font-display font-semibold text-lg mb-4">Score Distribution</h3><div class="h-64"><canvas id="ch-score-dist"></canvas></div></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div class="bg-lab-card border border-lab-border rounded-2xl p-5"><h3 class="font-display font-semibold text-lg mb-4">Game Profile vs Tour Avg</h3><div class="h-72"><canvas id="ch-radar"></canvas></div></div>
+      <div class="bg-lab-card border border-lab-border rounded-2xl p-5"><h3 class="font-display font-semibold text-lg mb-4">Driving Miss Direction</h3><div class="h-72"><canvas id="ch-miss"></canvas></div></div>
+    </div>
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-4"><h3 class="font-display font-semibold text-lg">Recent Rounds</h3><button onclick="navigate('statistics')" class="text-sm text-lab-accent hover:underline">View all stats</button></div>
+      <div class="overflow-x-auto"><table class="w-full text-sm">
+        <thead><tr class="text-lab-muted text-left border-b border-lab-border"><th class="pb-3 font-medium">Date</th><th class="pb-3 font-medium">Course</th><th class="pb-3 font-medium">Score</th><th class="pb-3 font-medium">vs Par</th><th class="pb-3 font-medium">GIR</th><th class="pb-3 font-medium">FW</th><th class="pb-3 font-medium">Putts</th><th class="pb-3 font-medium">Scramble</th><th class="pb-3 font-medium"></th></tr></thead>
+        <tbody>${rounds.slice(-8).reverse().map(r=>{const s=calcRoundStats(r);return`<tr class="border-b border-lab-border/40 hover:bg-lab-el/50 cursor-pointer transition-colors" onclick="navigate('round-detail',{roundId:'${r.id}'})">
+          <td class="py-3 whitespace-nowrap">${fmtDateShort(r.date)}</td><td class="py-3 max-w-[140px] truncate">${r.courseName}</td>
+          <td class="py-3 font-semibold">${s.total}</td><td class="py-3 ${s.vsPar<=0?'text-lab-accent':'text-lab-danger'} font-medium">${s.vsPar>0?'+':''}${s.vsPar}</td>
+          <td class="py-3">${s.girPct.toFixed(0)}%</td><td class="py-3">${s.fairwayPct.toFixed(0)}%</td><td class="py-3">${s.putts}</td><td class="py-3">${s.scramblePct.toFixed(0)}%</td>
+          <td class="py-3 text-lab-muted"><i class="fa-solid fa-chevron-right text-xs"></i></td></tr>`}).join('')}
+        </tbody></table></div>
+    </div></div>`;
+}
+
+/* ===================== NEW ROUND VIEW ===================== */
+function renderNewRound(){
+  const courses=DB.courses();
+  if(!roundState.courseId){
+    return`<div class="max-w-2xl mx-auto px-4 py-12 anim-in">
+      <button onclick="navigate('dashboard')" class="text-lab-muted hover:text-lab-text text-sm mb-6 inline-flex items-center gap-1"><i class="fa-solid fa-arrow-left"></i> Back</button>
+      <h1 class="font-display font-extrabold text-3xl mb-2">New Round</h1>
+      <p class="text-lab-muted mb-8">Select a course to begin tracking your round.</p>
+      ${courses.length===0?`<div class="bg-lab-card border border-lab-border rounded-2xl p-8 text-center mb-6">
+        <p class="text-lab-muted mb-4">No courses yet. Add a course first.</p>
+        <button onclick="navigate('courses')" class="px-5 py-2.5 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors text-sm"><i class="fa-solid fa-plus mr-2"></i>Add Course</button>
+      </div>`:''}
+      <div class="grid gap-3">${courses.map(c=>{const par=c.holes.reduce((s,h)=>s+h.par,0);return`
+        <button onclick="selectCourse('${c.id}')" class="bg-lab-card border border-lab-border rounded-xl p-5 text-left hover:bg-lab-card2 hover:border-lab-accent/30 transition-all card-h flex items-center justify-between">
+          <div><div class="font-display font-semibold text-lg">${c.name}</div><div class="text-sm text-lab-muted">${c.holes.length} holes &middot; Par ${par}</div></div>
+          <i class="fa-solid fa-arrow-right text-lab-muted"></i>
+        </button>`}).join('')}</div>
+    </div>`;
+  }
+  const course=courses.find(c=>c.id===roundState.courseId);
+  if(!course)return`<p>Course not found.</p>`;
+  const hi=roundState.holeIndex;
+  const hole=course.holes[hi];
+  const entered=roundState.holes[hi]||{score:hole.par,fairway:hole.par>=4?'fairway':'na',gir:false,putts:2,sandShot:false,sandSave:false,penalties:0};
+  const diff=entered.score-hole.par;
+  const totalParSoFar=course.holes.slice(0,hi).reduce((s,h)=>s+h.par,0);
+  const totalScoreSoFar=roundState.holes.slice(0,hi).reduce((s,h)=>s+h.score,0);
+  const vsParSoFar=totalScoreSoFar-totalParSoFar;
+  return`<div class="max-w-lg mx-auto px-4 py-8 anim-in">
+    <button onclick="roundState.holeIndex>0?roundState.holeIndex--;render():(roundState.courseId=null,render())" class="text-lab-muted hover:text-lab-text text-sm mb-4 inline-flex items-center gap-1"><i class="fa-solid fa-arrow-left"></i> ${hi>0?'Previous Hole':'Choose Course'}</button>
+    <!-- Progress -->
+    <div class="flex items-center gap-2 mb-6">
+      <div class="flex-1 h-1.5 bg-lab-border rounded-full overflow-hidden"><div class="h-full bg-lab-accent rounded-full bar-fill" style="width:${((hi+1)/course.holes.length*100).toFixed(1)}%"></div></div>
+      <span class="text-xs text-lab-muted font-medium">${hi+1}/${course.holes.length}</span>
+    </div>
+    <!-- Running Score -->
+    <div class="flex items-center justify-between mb-6 px-1">
+      <div><span class="text-xs text-lab-muted">Through ${hi} hole${hi!==1?'s':''}</span></div>
+      <div class="font-display font-bold text-lg ${vsParSoFar<=0?'text-lab-accent':'text-lab-danger'}">${vsParSoFar===0?'E':(vsParSoFar>0?'+':'')+vsParSoFar}</div>
+    </div>
+    <!-- Hole Header -->
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-6 mb-4 text-center">
+      <div class="text-xs text-lab-muted uppercase tracking-widest mb-1">Hole</div>
+      <div class="font-display font-extrabold text-5xl mb-2">${hi+1}</div>
+      <div class="flex items-center justify-center gap-3">
+        <span class="px-3 py-1 bg-lab-el rounded-lg text-sm font-medium">Par ${hole.par}</span>
+        ${hole.yardage?`<span class="px-3 py-1 bg-lab-el rounded-lg text-sm text-lab-muted">${hole.yardage} yds</span>`:''}
+      </div>
+    </div>
+    <!-- Score Input -->
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-5 mb-4">
+      <div class="text-sm font-medium text-lab-muted mb-3">Score</div>
+      <div class="flex items-center justify-center gap-2 mb-3">
+        <button onclick="adjScore(-1)" class="w-12 h-12 rounded-xl bg-lab-el border border-lab-border text-xl font-bold hover:bg-lab-border transition-colors">-</button>
+        <div class="w-20 h-16 rounded-xl bg-lab-el border border-lab-border flex items-center justify-center">
+          <span class="font-display font-extrabold text-3xl ${scoreClass(diff)}">${entered.score}</span>
+        </div>
+        <button onclick="adjScore(1)" class="w-12 h-12 rounded-xl bg-lab-el border border-lab-border text-xl font-bold hover:bg-lab-border transition-colors">+</button>
+      </div>
+      <div class="text-center text-sm ${scoreClass(diff)} font-medium">${scoreLabel(diff)} (${diff>0?'+':''}${diff})</div>
+    </div>
+    <!-- Stat Toggles -->
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-5 mb-4 space-y-4">
+      ${hole.par>=4?`<div><div class="text-sm font-medium text-lab-muted mb-2">Fairway</div>
+        <div class="flex gap-2">
+          <button onclick="setFairway('left')" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all ${entered.fairway==='left'?'toggle-on':'bg-lab-el hover:bg-lab-border'}"><i class="fa-solid fa-arrow-left mr-1"></i>Left</button>
+          <button onclick="setFairway('fairway')" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all ${entered.fairway==='fairway'?'toggle-on':'bg-lab-el hover:bg-lab-border'}"><i class="fa-solid fa-check mr-1"></i>Fairway</button>
+          <button onclick="setFairway('right')" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all ${entered.fairway==='right'?'toggle-on':'bg-lab-el hover:bg-lab-border'}">Right<i class="fa-solid fa-arrow-right ml-1"></i></button>
+        </div></div>`:`<div class="flex items-center justify-between py-1"><span class="text-sm font-medium text-lab-muted">Fairway</span><span class="text-sm text-lab-muted">N/A (Par 3)</span></div>`}
+      <div class="flex items-center justify-between"><span class="text-sm font-medium text-lab-muted">GIR</span><button onclick="toggleGIR()" class="px-4 py-2 rounded-lg border border-lab-border text-sm font-medium transition-all ${entered.gir?'toggle-on':'bg-lab-el hover:bg-lab-border'}">${entered.gir?'Yes':'No'}</button></div>
+      <div><div class="text-sm font-medium text-lab-muted mb-2">Putts</div>
+        <div class="flex gap-2">${[0,1,2,3,4].map(n=>`<button onclick="setPutts(${n})" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-bold transition-all ${entered.putts===n?'toggle-on':'bg-lab-el hover:bg-lab-border'}">${n}</button>`).join('')}</div></div>
+      <div class="flex items-center justify-between"><span class="text-sm font-medium text-lab-muted">Sand Shot</span><button onclick="toggleSand()" class="px-4 py-2 rounded-lg border border-lab-border text-sm font-medium transition-all ${entered.sandShot?'toggle-on':'bg-lab-el hover:bg-lab-border'}">${entered.sandShot?'Yes':'No'}</button></div>
+      ${entered.sandShot?`<div class="flex items-center justify-between"><span class="text-sm font-medium text-lab-muted">Sand Save</span><button onclick="toggleSandSave()" class="px-4 py-2 rounded-lg border border-lab-border text-sm font-medium transition-all ${entered.sandSave?'toggle-on':'bg-lab-el hover:bg-lab-border'}">${entered.sandSave?'Yes':'No'}</button></div>`:''}
+      <div><div class="text-sm font-medium text-lab-muted mb-2">Penalties</div>
+        <div class="flex gap-2">${[0,1,2].map(n=>`<button onclick="setPenalties(${n})" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-bold transition-all ${entered.penalties===n?'toggle-on':'bg-lab-el hover:bg-lab-border'}">${n}</button>`).join('')}</div></div>
+    </div>
+    <!-- Next/Finish -->
+    <div class="flex gap-3">
+      ${hi>0?`<button onclick="roundState.holeIndex--;render()" class="flex-1 py-3 bg-lab-card border border-lab-border font-medium rounded-xl hover:bg-lab-card2 transition-colors">Previous</button>`:''}
+      <button onclick="nextHole()" class="flex-1 py-3 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors">${hi===course.holes.length-1?'Finish Round':'Next Hole'}</button>
+    </div>
+  </div>`;
+}
+
+/* Round entry helpers */
+function selectCourse(id){roundState.courseId=id;roundState.holeIndex=0;roundState.holes=[];render()}
+function getEntered(){const courses=DB.courses();const course=courses.find(c=>c.id===roundState.courseId);const hole=course.holes[roundState.holeIndex];return roundState.holes[roundState.holeIndex]||{score:hole.par,fairway:hole.par>=4?'fairway':'na',gir:false,putts:2,sandShot:false,sandSave:false,penalties:0}}
+function adjScore(d){const e=getEntered();e.score=Math.max(1,e.score+d);roundState.holes[roundState.holeIndex]=e;render()}
+function setFairway(v){const e=getEntered();e.fairway=v;roundState.holes[roundState.holeIndex]=e;render()}
+function toggleGIR(){const e=getEntered();e.gir=!e.gir;roundState.holes[roundState.holeIndex]=e;render()}
+function setPutts(n){const e=getEntered();e.putts=n;roundState.holes[roundState.holeIndex]=e;render()}
+function toggleSand(){const e=getEntered();e.sandShot=!e.sandShot;if(!e.sandShot)e.sandSave=false;roundState.holes[roundState.holeIndex]=e;render()}
+function toggleSandSave(){const e=getEntered();e.sandSave=!e.sandSave;roundState.holes[roundState.holeIndex]=e;render()}
+function setPenalties(n){const e=getEntered();e.penalties=n;roundState.holes[roundState.holeIndex]=e;render()}
+
+function nextHole(){
+  const courses=DB.courses();const course=courses.find(c=>c.id===roundState.courseId);
+  if(roundState.holeIndex<course.holes.length-1){roundState.holeIndex++;render();return}
+  // Finish - show summary
+  showRoundSummary(course);
+}
+
+function showRoundSummary(course){
+  const holes=roundState.holes.map((h,i)=>({...h,par:course.holes[i].par}));
+  const total=holes.reduce((s,h)=>s+h.score,0);
+  const par=holes.reduce((s,h)=>s+h.par,0);
+  const vsPar=total-par;
+  const isFront=course.holes.length===9;
+  const front=holes.slice(0,9);const back=holes.slice(9);
+  const fTotal=front.reduce((s,h)=>s+h.score,0);const fPar=front.reduce((s,h)=>s+h.par,0);
+  const bTotal=back.reduce((s,h)=>s+h.score,0);const bPar=back.reduce((s,h)=>s+h.par,0);
+  const scorecardRow=(label,arr,startIdx)=>`<tr class="border-b border-lab-border/40">
+    <td class="py-2 pr-2 text-lab-muted font-medium text-xs">${label}</td>
+    ${arr.map((h,i)=>{const d=h.score-h.par;return`<td class="py-2 text-center text-xs ${scoreBg(d)} rounded px-1">${h.score}</td>`}).join('')}
+    <td class="py-2 pl-2 text-center font-bold text-sm">${label==='Hole'?((isFront?'':'')+total):''}</td></tr>`;
+  const parRow=`<tr class="border-b border-lab-border/40"><td class="py-2 pr-2 text-lab-muted font-medium text-xs">Par</td>
+    ${holes.map(h=>`<td class="py-2 text-center text-xs text-lab-muted">${h.par}</td>`).join('')}
+    <td class="py-2 pl-2 text-center text-sm text-lab-muted">${par}</td></tr>`;
+  const diffRow=`<tr><td class="py-2 pr-2 text-lab-muted font-medium text-xs">+/-</td>
+    ${holes.map(h=>{const d=h.score-h.par;return`<td class="py-2 text-center text-xs ${scoreClass(d)}">${d===0?'E':(d>0?'+':'')+d}</td>`}).join('')}
+    <td class="py-2 pl-2 text-center font-bold text-sm ${vsPar<=0?'text-lab-accent':'text-lab-danger'}">${vsPar===0?'E':(vsPar>0?'+':'')+vsPar}</td></tr>`;
+
+  const rs=calcRoundStats({holes});
+  const app=$('app');
+  app.innerHTML=`<div class="max-w-3xl mx-auto px-4 py-8 anim-in">
+    <h1 class="font-display font-extrabold text-3xl mb-2">Round Summary</h1>
+    <p class="text-lab-muted mb-6">${course.name} &middot; ${fmtDate(roundState.date)}</p>
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-5 mb-6">
+      <div class="grid grid-cols-3 gap-4 text-center mb-4">
+        <div><div class="font-display font-extrabold text-3xl ${vsPar<=0?'text-lab-accent':'text-lab-danger'}">${total}</div><div class="text-xs text-lab-muted">Total Score</div></div>
+        <div><div class="font-display font-extrabold text-3xl">${vsPar===0?'E':(vsPar>0?'+':'')+vsPar}</div><div class="text-xs text-lab-muted">vs Par</div></div>
+        <div><div class="font-display font-extrabold text-3xl">${rs.putts}</div><div class="text-xs text-lab-muted">Total Putts</div></div>
+      </div>
+      <div class="grid grid-cols-4 gap-3">
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${rs.girPct.toFixed(0)}%</div><div class="text-xs text-lab-muted">GIR</div></div>
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${rs.fairwayPct.toFixed(0)}%</div><div class="text-xs text-lab-muted">Fairways</div></div>
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${rs.scramblePct.toFixed(0)}%</div><div class="text-xs text-lab-muted">Scramble</div></div>
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${rs.sandSavePct.toFixed(0)}%</div><div class="text-xs text-lab-muted">Sand Save</div></div>
+      </div>
+    </div>
+    <!-- Scorecard -->
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-4 mb-6 overflow-x-auto">
+      <table class="w-full text-center" style="min-width:600px">
+        ${scorecardRow('Hole',holes,0)}${parRow}${diffRow}
+        ${!isFront?`<tr class="border-b border-lab-border/40"><td class="py-2 pr-2 text-lab-muted font-medium text-xs">Out</td>${front.map(h=>`<td class="py-2 text-center text-xs">${h.score}</td>`).join('')}<td class="py-2 pl-2 text-center font-bold text-sm">${fTotal} (${fTotal-fPar>0?'+':''}${fTotal-fPar})</td></tr>
+        <tr class="border-b border-lab-border/40"><td class="py-2 pr-2 text-lab-muted font-medium text-xs">In</td>${back.map(h=>`<td class="py-2 text-center text-xs">${h.score}</td>`).join('')}<td class="py-2 pl-2 text-center font-bold text-sm">${bTotal} (${bTotal-bPar>0?'+':''}${bTotal-bPar})</td></tr>`:''}
+      </table>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="navigate('new-round')" class="flex-1 py-3 bg-lab-card border border-lab-border font-medium rounded-xl hover:bg-lab-card2 transition-colors">Discard</button>
+      <button onclick="saveRound()" class="flex-1 py-3 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors">Save Round</button>
+    </div>
+  </div>`;
+}
+
+function saveRound(){
+  const courses=DB.courses();const course=courses.find(c=>c.id===roundState.courseId);
+  if(!course||roundState.holes.length!==course.holes.length){toast('Missing hole data','error');return}
+  const round={id:uid(),courseId:course.id,courseName:course.name,date:roundState.date,holes:roundState.holes.map((h,i)=>({...h,par:course.holes[i].par}))};
+  const rounds=DB.rounds();rounds.push(round);DB.saveRounds(rounds);
+  toast('Round saved successfully');navigate('dashboard');
+}
+
+/* ===================== ROUND DETAIL VIEW ===================== */
+function renderRoundDetail(){
+  const rounds=DB.rounds();const round=rounds.find(r=>r.id===detailRoundId);
+  if(!round)return`<div class="max-w-2xl mx-auto px-4 py-12 text-center"><p class="text-lab-muted">Round not found.</p><button onclick="navigate('dashboard')" class="mt-4 px-5 py-2.5 bg-lab-card border border-lab-border rounded-xl hover:bg-lab-card2 transition-colors text-sm">Back to Dashboard</button></div>`;
+  const s=calcRoundStats(round);
+  const holes=round.holes;
+  const sd={eagle:0,birdie:0,par:0,bogey:0,double:0};
+  holes.forEach(h=>{const d=h.score-h.par;if(d<=-2)sd.eagle++;else if(d===-1)sd.birdie++;else if(d===0)sd.par++;else if(d===1)sd.bogey++;else sd.double++});
+  return`<div class="max-w-3xl mx-auto px-4 py-8 anim-in">
+    <button onclick="navigate('dashboard')" class="text-lab-muted hover:text-lab-text text-sm mb-6 inline-flex items-center gap-1"><i class="fa-solid fa-arrow-left"></i> Dashboard</button>
+    <div class="flex items-start justify-between mb-6">
+      <div><h1 class="font-display font-extrabold text-3xl mb-1">${round.courseName}</h1><p class="text-lab-muted">${fmtDate(round.date)}</p></div>
+      <button onclick="deleteRound('${round.id}')" class="px-3 py-2 text-sm text-lab-danger hover:bg-lab-danger/10 rounded-lg transition-colors"><i class="fa-solid fa-trash mr-1"></i>Delete</button>
+    </div>
+    <div class="bg-lab-card border border-lab-border rounded-2xl p-5 mb-6">
+      <div class="grid grid-cols-3 gap-4 text-center mb-4">
+        <div><div class="font-display font-extrabold text-3xl ${s.vsPar<=0?'text-lab-accent':'text-lab-danger'}">${s.total}</div><div class="text-xs text-lab-muted">Score (${s.vsPar===0?'E':(s.vsPar>0?'+':'')+s.vsPar})</div></div>
+        <div><div class="font-display font-extrabold text-3xl">${s.putts}</div><div class="text-xs text-lab-muted">Putts</div></div>
+        <div><div class="font-display font-extrabold text-3xl">${s.girYes}/${s.girTotal}</div><div class="text-xs text-lab-muted">GIR</div></div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${s.girPct.toFixed(0)}%</div><div class="text-xs text-lab-muted">GIR %</div></div>
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${s.fairwayPct.toFixed(0)}%</div><div class="text-xs text-lab-muted">Fairway %</div></div>
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${s.scramblePct.toFixed(0)}%</div><div class="text-xs text-lab-muted">Scramble</div></div>
+        <div class="bg-lab-el rounded-lg p-3 text-center"><div class="font-bold text-lab-accent">${s.sandSavePct.toFixed(0)}%</div><div class="text-xs text-lab-muted">Sand Save</div></div>
+      </div>
+    </div>
+    <!-- Score Distribution -->
+    <div class="grid grid-cols-5 gap-2 mb-6">
+      ${[['Eagle',sd.eagle,'score-eagle','bg-eagle'],['Birdie',sd.birdie,'score-birdie','bg-birdie'],['Par',sd.par,'score-par','bg-par'],['Bogey',sd.bogey,'score-bogey','bg-bogey'],['Dbl+',sd.double,'score-double','bg-double']].map(([l,n,c,b])=>`
+        <div class="${b} rounded-xl p-3 text-center"><div class="font-display font-bold text-lg ${c}">${n}</div><div class="text-xs text-lab-muted">${l}</div></div>`).join('')}
+    </div>
+    <!-- Hole-by-hole -->
+    <div class="bg-lab-card border border-lab-border rounded-2xl overflow-hidden">
+      <div class="overflow-x-auto"><table class="w-full text-sm" style="min-width:700px">
+        <thead><tr class="text-lab-muted text-xs border-b border-lab-border bg-lab-el">
+          <th class="p-3 text-left font-medium">Hole</th><th class="p-3 font-medium">Par</th><th class="p-3 font-medium">Score</th><th class="p-3 font-medium">+/-</th><th class="p-3 font-medium">FW</th><th class="p-3 font-medium">GIR</th><th class="p-3 font-medium">Putts</th><th class="p-3 font-medium">Sand</th><th class="p-3 font-medium">Pen</th></tr></thead>
+        <tbody>${holes.map((h,i)=>{const d=h.score-h.par;return`<tr class="border-b border-lab-border/30 hover:bg-lab-el/50">
+          <td class="p-3 font-medium">${i+1}</td><td class="p-3 text-center text-lab-muted">${h.par}</td>
+          <td class="p-3 text-center font-bold ${scoreClass(d)}">${h.score}</td>
+          <td class="p-3 text-center ${scoreClass(d)}">${d===0?'E':(d>0?'+':'')+d}</td>
+          <td class="p-3 text-center">${h.fairway==='na'?'-':h.fairway==='fairway'?'<span class="text-lab-accent"><i class="fa-solid fa-check"></i></span>':`<span class="text-lab-muted">${h.fairway==='left'?'<i class="fa-solid fa-arrow-left"></i>':'<i class="fa-solid fa-arrow-right"></i>'}</span>`}</td>
+          <td class="p-3 text-center">${h.gir?'<span class="text-lab-accent"><i class="fa-solid fa-check"></i></span>':'<span class="text-lab-muted"><i class="fa-solid fa-xmark"></i></span>'}</td>
+          <td class="p-3 text-center">${h.putts}</td>
+          <td class="p-3 text-center">${h.sandShot?(h.sandSave?'<span class="text-lab-accent"><i class="fa-solid fa-check"></i></span>':'<span class="text-lab-danger"><i class="fa-solid fa-xmark"></i></span>'):'-'}</td>
+          <td class="p-3 text-center">${h.penalties||'-'}</td>
+        </tr>`}).join('')}</tbody>
+      </table></div>
+    </div>
+  </div>`;
+}
+
+function deleteRound(id){
+  const rounds=DB.rounds().filter(r=>r.id!==id);DB.saveRounds(rounds);toast('Round deleted');navigate('dashboard');
+}
+
+/* ===================== COURSES VIEW ===================== */
+function renderCourses(){
+  const courses=DB.courses();
+  return`<div class="max-w-3xl mx-auto px-4 py-8 anim-in">
+    <div class="flex items-center justify-between mb-8">
+      <div><h1 class="font-display font-extrabold text-3xl mb-1">Courses</h1><p class="text-lab-muted">${courses.length} course${courses.length!==1?'s':''} saved</p></div>
+      <button onclick="showAddCourse()" class="px-5 py-2.5 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors text-sm"><i class="fa-solid fa-plus mr-2"></i>Add Course</button>
+    </div>
+    <div id="course-form-area"></div>
+    <div class="grid gap-3">${courses.length===0?`<div class="bg-lab-card border border-lab-border rounded-2xl p-8 text-center text-lab-muted">No courses yet. Click "Add Course" to get started.</div>`:
+    courses.map(c=>{const par=c.holes.reduce((s,h)=>s+h.par,0);return`
+      <div class="bg-lab-card border border-lab-border rounded-xl p-5 card-h">
+        <div class="flex items-start justify-between mb-3">
+          <div><div class="font-display font-semibold text-lg">${c.name}</div><div class="text-sm text-lab-muted">${c.holes.length} holes &middot; Par ${par}${c.holes[0].yardage?' &middot; '+c.holes[0].yardage+'-'+c.holes[c.holes.length-1].yardage+' yds':''}</div></div>
+          <button onclick="deleteCourse('${c.id}')" class="text-lab-muted hover:text-lab-danger transition-colors p-1"><i class="fa-solid fa-trash text-sm"></i></button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${c.holes.map((h,i)=>`<div class="w-9 h-9 rounded-lg ${h.par===3?'bg-lab-accent/10 text-lab-accent':h.par===4?'bg-lab-el text-lab-text':'bg-lab-gold/10 text-lab-gold'} flex flex-col items-center justify-center text-xs"><span class="font-bold">${i+1}</span><span class="text-[10px] opacity-70">${h.par}</span></div>`).join('')}</div>
+      </div>`}).join('')}</div>
+  </div>`;
+}
+
+function showAddCourse(){
+  const area=$('course-form-area');if(!area)return;
+  area.innerHTML=`<div class="bg-lab-card border border-lab-border rounded-2xl p-6 mb-6 anim-up">
+    <h2 class="font-display font-semibold text-xl mb-4">Add New Course</h2>
+    <div class="mb-4"><label class="text-sm text-lab-muted mb-1 block">Course Name</label><input id="cf-name" type="text" placeholder="e.g. Pebble Beach Golf Links" class="w-full px-4 py-2.5 bg-lab-el border border-lab-border rounded-xl text-lab-text placeholder-lab-muted/50 focus:outline-none focus:border-lab-accent/50 transition-colors"></div>
+    <div class="mb-4"><label class="text-sm text-lab-muted mb-1 block">Number of Holes</label>
+      <div class="flex gap-2"><button onclick="setCourseHoles(9)" id="cf-9" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all bg-lab-el hover:bg-lab-border">9 Holes</button><button onclick="setCourseHoles(18)" id="cf-18" class="flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all toggle-on">18 Holes</button></div>
+    </div>
+    <div class="mb-4"><label class="text-sm text-lab-muted mb-2 block">Par per Hole</label><div id="cf-pars" class="flex flex-wrap gap-1.5"></div></div>
+    <div class="mb-4"><label class="text-sm text-lab-muted mb-2 block">Yardage per Hole <span class="opacity-50">(optional)</span></label><div id="cf-yards" class="flex flex-wrap gap-1.5"></div></div>
+    <div class="flex gap-3"><button onclick="$('course-form-area').innerHTML=''" class="flex-1 py-3 bg-lab-el border border-lab-border font-medium rounded-xl hover:bg-lab-border transition-colors">Cancel</button><button onclick="saveCourse()" class="flex-1 py-3 bg-lab-accent text-lab-bg font-semibold rounded-xl hover:bg-lab-accent2 transition-colors">Save Course</button></div>
+  </div>`;
+  window._cfHoles=18;renderCoursePars();renderCourseYards();
+}
+
+function setCourseHoles(n){window._cfHoles=n;document.getElementById('cf-9').className='flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all '+(n===9?'toggle-on':'bg-lab-el hover:bg-lab-border');document.getElementById('cf-18').className='flex-1 py-2.5 rounded-lg border border-lab-border text-sm font-medium transition-all '+(n===18?'toggle-on':'bg-lab-el hover:bg-lab-border');renderCoursePars();renderCourseYards()}
+
+function renderCoursePars(){
+  const el=$('cf-pars');if(!el)return;const n=window._cfHoles;
+  window._cfPars=window._cfPars||Array(18).fill(4).map((v,i)=>[3,4,4,4,5,4,3,4,4,4,3,4,5,4,3,4,4,4][i]||4);
+  el.innerHTML=Array.from({length:n},(_,i)=>`<div class="flex flex-col items-center gap-0.5"><span class="text-[10px] text-lab-muted">${i+1}</span><select onchange="window._cfPars[${i}]=parseInt(this.value)" class="w-12 py-1.5 bg-lab-el border border-lab-border rounded-lg text-center text-sm text-lab-text focus:outline-none focus:border-lab-accent/50">${[3,4,5].map(p=>`<option value="${p}" ${window._cfPars[i]===p?'selected':''}>${p}</option>`).join('')}</select></div>`).join('');
+}
+function renderCourseYards(){
+  const el=$('cf-yards');if(!el)return;const n=window._cfHoles;
+  window._cfYards=window._cfYards||Array(18).fill(0);
+  el.innerHTML=Array.from({length:n},(_,i)=>`<div class="flex flex-col items-center gap-0.5"><span class="text-[10px] text-lab-muted">${i+1}</span><input type="number" placeholder="yds" onchange="window._cfYards[${i}]=parseInt(this.value)||0" value="${window._cfYards[i]||''}" class="w-16 py-1.5 bg-lab-el border border-lab-border rounded-lg text-center text-sm text-lab-text placeholder-lab-muted/40 focus:outline-none focus:border-lab-accent/50"></div>`).join('');
+}
+
+function saveCourse(){
+  const name=($('cf-name')||{}).value?.trim();
+  if(!name){toast('Please enter a course name','error');return}
+  const n=window._cfHoles;const pars=window._cfPars.slice(0,n);const yards=window._cfYards.slice(0,n);
+  const holes=pars.map((p,i)=>({par:p,yardage:yards[i]||null}));
+  const courses=DB.courses();courses.push({id:uid(),name,holes});DB.saveCourses(courses);
+  toast('Course saved successfully');render();
+}
+
+function deleteCourse(id){const courses=DB.courses().filter(c=>c.id!==id);DB.saveCourses(courses);toast('Course deleted');render()}
+
+/* ===================== PRACTICE VIEW ===================== */
+function renderPractice(){
+  const rounds=DB.rounds();const stats=rounds.length?calcStats(rounds):null;
+  const recs=getRecommendations(stats);
+  const practices=DB.practices();
+
+  if(selectedPracticeType){
+    return renderPracticeSession(stats,recs,practices);
+  }
+
+  return`<div
